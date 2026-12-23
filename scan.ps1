@@ -1071,6 +1071,12 @@ function Get-StoreApps {
                     signatureKind   = $null
                 })
         }
+        # 注册表里同名包可能留着旧版本，取最高版本，和 Get-AppxPackage 的语义对齐
+        $items = @($items | Group-Object { $_.name } | ForEach-Object {
+                $_.Group | Sort-Object -Property @{ Expression = {
+                        try { [version]$_.version } catch { [version]'0.0' }
+                    } } -Descending | Select-Object -First 1
+            })
     }
 
     return [pscustomobject]@{
