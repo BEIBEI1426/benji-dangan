@@ -5,6 +5,7 @@ debug/
 # 本机快照：含用户名、盘符、软件清单和审查记录，不随代码发布
 index.json
 index.md
+index.share.json
 full.json
 full.md
 review-*.md

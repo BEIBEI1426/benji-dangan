@@ -519,6 +519,18 @@ function Get-PathScan {
 
 # ---------------------------------------------------------------- 各类采集
 
+function Get-HostFingerprint {
+    <#
+        主机名/用户名不进索引：这两个字段会随 index.json 进入模型上下文。
+        只保留一个稳定的短指纹，方便区分机器，又不能直接读出原名。
+    #>
+    param([string]$Value)
+    if (-not $Value) { return '' }
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($Value.ToLowerInvariant() + '|benji-dangan')
+    $hash = [System.Security.Cryptography.SHA256]::Create().ComputeHash($bytes)
+    return ('h' + (($hash[0..2] | ForEach-Object { $_.ToString('x2') }) -join ''))
+}
+
 function Get-MachineInfo {
     $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction SilentlyContinue
     $cs = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction SilentlyContinue
@@ -549,8 +561,9 @@ function Get-MachineInfo {
         version     = $os.Version
         build       = $os.BuildNumber
         installDate = if ($os.InstallDate) { $os.InstallDate.ToString('yyyy-MM-dd') } else { $null }
-        computer    = $cs.Name
-        user        = $env:USERNAME
+    # 隐私：主机名和用户名会随 index.json 一起进模型上下文，这里只留指纹，不留真名
+    computer    = (Get-HostFingerprint $cs.Name)
+    user        = (Get-HostFingerprint $env:USERNAME)
         cpu         = if ($cpu) { ($cpu.Name -replace '\s+', ' ').Trim() } else { $null }
         cpuCores    = if ($cpu) { $cpu.NumberOfCores } else { $null }
         cpuThreads  = if ($cpu) { $cpu.NumberOfLogicalProcessors } else { $null }

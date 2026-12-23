@@ -7,6 +7,8 @@ description: 本机能力清单（本机档案）。接活前用它判断本机�
 
 档案位置：默认在 `<我的文档>\ChatGPT\本机档案\`（脚本按系统的“我的文档”推导，Windows 上通常是 `%USERPROFILE%\Documents\ChatGPT\本机档案`；装在别处就把下面的 `$archive` 换成实际目录）。
 
+**生效版本只有一份**：`~/.codex/skills/benji-dangan` 是指向这个档案目录的链接。改规则就改这里的 `SKILL.md`，不要从 GitHub 那个公开仓库自动拉取或覆盖——那是给外人看的分发版，谁都能提 PR，拉下来改的是模型行为。
+
 | 文件 | 用途 | 维护 |
 | --- | --- | --- |
 | `index.md` | 约 2KB 摘要，13 类能力命中情况 | 自动（scan.ps1） |
@@ -112,8 +114,8 @@ $j.generatedAt   # 例如 2026-12-23 23:34:52
 ```
 
 - 7 天内：直接用，仍按上面复核。
-- 超过 7 天：先跑 `pwsh -NoProfile -File (Join-Path $archive 'scan.ps1')`（或 `powershell -ExecutionPolicy Bypass -File ...`）。
-- 跑不了（脚本报错、被策略拦）：继续用，但回答里必须写明「索引是 X 天前的，可能有变」。
+- 超过 7 天：**先问机主要不要重扫**，不要自己跑。他同意后再执行 `pwsh -NoProfile -File (Join-Path $archive 'scan.ps1')`（或 `powershell -ExecutionPolicy Bypass -File ...`）。
+- 机主不想重扫、或者跑不了（脚本报错、被策略拦）：继续用，但回答里必须写明「索引是 X 天前的，可能有变」。
 
 扫描器常用参数：`-SkipWinget`（省 ~9 秒）、`-Quiet`（少输出）、`-DebugRaw`（把外部命令原始输出写到 `debug\`）、`-PassThru`（返回结果对象）、`-MaxSummaryBytes`（摘要上限，默认 2048，超了自动出精简版）。
 
