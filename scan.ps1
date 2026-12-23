@@ -868,8 +868,12 @@ function Update-ManualStamp {
     #>
     param([string]$Dir, [string]$Stamp)
 
+    # 本机真实版优先：manual.local.md（不入库），没有才回写模板 manual.md
     $p = Join-Path $Dir 'manual.md'
+    $local = Join-Path $Dir 'manual.local.md'
+    if (Test-Path -LiteralPath $local) { $p = $local }
     if (-not (Test-Path -LiteralPath $p)) { return $false }
+    $manualName = Split-Path -Leaf $p
     try {
         $bytes = [System.IO.File]::ReadAllBytes($p)
         $hasBom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
@@ -877,7 +881,7 @@ function Update-ManualStamp {
         $text = [System.IO.File]::ReadAllText($p, [System.Text.Encoding]::UTF8)
     }
     catch {
-        Add-Warning "manual.md 读取失败：$(Format-ShortError $_)"
+        Add-Warning "$manualName 读取失败：$(Format-ShortError $_)"
         return $false
     }
     if ($text -notmatch '(?m)^> 最近核对：') { return $false }
@@ -898,7 +902,7 @@ function Update-ManualStamp {
         return $true
     }
     catch {
-        Add-Warning "manual.md 回写失败：$(Format-ShortError $_)"
+        Add-Warning "$manualName 回写失败：$(Format-ShortError $_)"
         return $false
     }
 }

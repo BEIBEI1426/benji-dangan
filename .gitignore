@@ -13,3 +13,6 @@ review-*.md
 extras.json
 extras.md
 history/
+
+# 本机真实版手册（含本机绝对路径），不入库；公开版用 manual.md
+manual.local.md
