@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PSScriptAnalyzer（只报 error）
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -AllowClobber
+          $issues = @(Invoke-ScriptAnalyzer -Path ./scan.ps1 -Severity Error)
+          if ($issues.Count -gt 0) {
+            $issues | Format-Table RuleName, Line, Message -AutoSize | Out-String | Write-Host
+            throw "PSScriptAnalyzer 报了 $($issues.Count) 条 error"
+          }
+          "PSScriptAnalyzer: 0 error"
+
+      - name: 冒烟扫描（不跑 winget、不写仓库）
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'archive'
+          ./scan.ps1 -SkipWinget -Quiet -OutDir $out
+
+      - name: 校验产物
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'archive'
+          $jsonPath = Join-Path $out 'index.json'
+          $mdPath = Join-Path $out 'index.md'
+          foreach ($p in @($jsonPath, $mdPath)) {
+            if (-not (Test-Path -LiteralPath $p)) { throw "没有生成 $p" }
+          }
+
+          $j = Get-Content -LiteralPath $jsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
+          if (-not $j.counts) { throw 'index.json 解析成功但缺少 counts' }
+          if (-not $j.scannerVersion) { throw 'index.json 缺少 scannerVersion' }
+
+          $md = Get-Item -LiteralPath $mdPath
+          if ($md.Length -ge 2048) { throw "index.md 有 $($md.Length) 字节，超过 2048" }
+
+          "index.json 可解析：PATH 可执行 $($j.counts.pathExes) 条 / 能力 $($j.counts.capabilities) 条"
+          "index.md $($md.Length) 字节（< 2048）"

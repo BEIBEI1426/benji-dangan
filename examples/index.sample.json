@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "scannerVersion": "0.1.0",
+  "generatedAt": "2026-01-01 09:00:00",
+  "generatedBy": "scan.ps1",
+  "durationMs": 5234,
+  "counts": {
+    "pathDirs": 18,
+    "pathExes": 412,
+    "pathSessionExes": 9,
+    "pathSessionDirs": 6,
+    "apps": 63,
+    "winget": 41,
+    "pip": 27,
+    "npmGlobal": 3,
+    "pnpmGlobal": 0,
+    "uvTools": 0,
+    "capabilities": 31,
+    "customScripts": 2
+  },
+  "warnings": [
+    "不在 PATH 但已安装，2 个：ffmpeg, ffprobe（绝对路径见 index.json）"
+  ],
+  "capabilities": [
+    {
+      "category": "视频转码剪辑",
+      "key": "video",
+      "tool": "ffmpeg",
+      "kind": "exe",
+      "path": "C:\\Tools\\ffmpeg\\bin\\ffmpeg.exe",
+      "module": null,
+      "version": "7.1",
+      "ok": true,
+      "exit": 0,
+      "inPath": false,
+      "sessionOnly": false
+    },
+    {
+      "category": "文档转换 PDF/Office",
+      "key": "doc",
+      "tool": "pdftoppm",
+      "kind": "exe",
+      "path": "C:\\Users\\<user>\\.cache\\vendor-runtime\\poppler\\Library\\bin\\pdftoppm.exe",
+      "module": null,
+      "version": "24.02.0",
+      "ok": true,
+      "exit": 0,
+      "inPath": false,
+      "sessionOnly": true
+    },
+    {
+      "category": "压缩解压",
+      "key": "archive",
+      "tool": "Compress-Archive",
+      "kind": "builtin",
+      "path": null,
+      "module": "Microsoft.PowerShell.Archive",
+      "version": null,
+      "ok": null,
+      "exit": null,
+      "inPath": null,
+      "sessionOnly": null
+    }
+  ],
+  "path": {
+    "source": "registry",
+    "rawPath": [
+      "C:\\Windows\\system32",
+      "C:\\Program Files\\Git\\cmd",
+      "C:\\Users\\<user>\\AppData\\Local\\Programs\\Python\\Python312"
+    ],
+    "pathExt": [".COM", ".EXE", ".BAT", ".CMD", ".PS1"],
+    "byDir": [
+      { "dir": "C:\\Windows\\system32", "exists": true, "count": 214 },
+      { "dir": "C:\\Program Files\\Git\\cmd", "exists": true, "count": 3 }
+    ],
+    "entries": [
+      { "name": "git", "path": "C:\\Program Files\\Git\\cmd\\git.exe" },
+      { "name": "python", "path": "C:\\Users\\<user>\\AppData\\Local\\Programs\\Python\\Python312\\python.exe" }
+    ],
+    "processOnly": [
+      { "dir": "C:\\Users\\<user>\\.cache\\vendor-runtime\\poppler\\Library\\bin", "exists": true, "count": 8 }
+    ],
+    "sessionEntries": [
+      { "name": "pdftoppm", "path": "C:\\Users\\<user>\\.cache\\vendor-runtime\\poppler\\Library\\bin\\pdftoppm.exe" }
+    ]
+  },
+  "offPathInstalled": [
+    {
+      "tool": "ffmpeg",
+      "path": "C:\\Tools\\ffmpeg\\bin\\ffmpeg.exe",
+      "source": "disk",
+      "candidates": 1
+    },
+    {
+      "tool": "ffprobe",
+      "path": "D:\\Vendor\\SomeApp\\resources\\engine\\ffprobe.exe",
+      "source": "full",
+      "candidates": 3
+    }
+  ],
+  "sessionOnlyInstalled": [
+    {
+      "tool": "pdftoppm",
+      "path": "C:\\Users\\<user>\\.cache\\vendor-runtime\\poppler\\Library\\bin\\pdftoppm.exe"
+    }
+  ],
+  "codex": {
+    "codexHome": "C:\\Users\\<user>\\.codex",
+    "configPath": "C:\\Users\\<user>\\.codex\\config.toml",
+    "settings": {
+      "model": "<model-name>",
+      "personality": "pragmatic"
+    },
+    "skills": [
+      {
+        "name": "benji-dangan",
+        "dir": "benji-dangan",
+        "path": "C:\\Users\\<user>\\.codex\\skills\\benji-dangan",
+        "description": "本机能力清单：接活前先查有没有能用的工具。",
+        "hasSkillMd": true,
+        "scripts": []
+      },
+      {
+        "name": "cross-project-bug",
+        "dir": "cross-project-bug",
+        "path": "C:\\Users\\<user>\\.codex\\skills\\cross-project-bug",
+        "description": "跨项目只读、写缺陷记录、用前先复现。",
+        "hasSkillMd": true,
+        "scripts": ["C:\\Users\\<user>\\.codex\\skills\\cross-project-bug\\scripts\\check-records.ps1"]
+      }
+    ],
+    "plugins": [],
+    "mcpServers": [
+      {
+        "name": "<mcp-server>",
+        "command": "<command>",
+        "args": "<args>",
+        "url": null,
+        "note": "API_KEY"
+      }
+    ],
+    "agentsFiles": [
+      { "path": "C:\\Users\\<user>\\.codex\\AGENTS.md", "lines": 12 }
+    ],
+    "skillScripts": [
+      "C:\\Users\\<user>\\.codex\\skills\\cross-project-bug\\scripts\\check-records.ps1"
+    ]
+  }
+}
