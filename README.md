@@ -13,6 +13,18 @@
 装了但不在PATH：ffmpeg* ffprobe* tesseract（多份取首选 ffmpeg→bin ffprobe→bin）
 ```
 
+## 60 秒试用
+
+不需要装任何东西，有 PowerShell 就能跑：
+
+```powershell
+git clone https://github.com/BEIBEI1426/benji-dangan.git
+cd benji-dangan
+pwsh -NoProfile -File .\scan.ps1
+```
+
+扫完打开 `index.md`，十几行看完这台机器能干什么、缺什么；想看明细查 `index.json`。想接给 AI 用，照下面「作为 AI 技能使用」三步走。
+
 ## 它解决什么问题
 
 - 要干活时，先知道本机有没有能用的工具，而不是现场满硬盘翻。
