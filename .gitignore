@@ -8,3 +8,8 @@ index.md
 full.json
 full.md
 review-*.md
+
+# 额外采集（下载记录、浏览器历史）——敏感数据，只在本机
+extras.json
+extras.md
+history/

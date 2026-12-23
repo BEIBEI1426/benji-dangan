@@ -2,6 +2,23 @@
 
 格式照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号用 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.2.0] - 2026-12-24
+
+### 新增
+
+- **商店应用采集**：当前用户的 Store/MSIX 应用写进 `index.json` 的 `storeApps`（已过滤 `IsFramework` / `IsResourcePackage` 和 .NET、VCLibs、UI.Xaml 等运行库），`counts.storeApps` 计数，摘要计数行尾部显示「商店应用 N 个」。Appx 模块加载不了时自动退回注册表 AppModel Repository。
+- **可选额外采集** `scan-extras.ps1`（默认不跑）：下载目录 ≥10MB 压缩包 + Edge/Chrome 最近 180 天下载记录，输出 `extras.json` / `extras.md`（≤1KB）。浏览器库先复制到临时目录再读，读完删副本。
+- **扫描历史**：每次扫描把 `index.json` 快照到 `history\index-<时间戳>.json`，只保留最近 30 份；`-KeepHistory:$false` 可关。
+
+### 变更
+
+- `winget list` 只查 `winget` 源：`msstore` 源在网络差时会卡到几十秒（本机实测 100 秒、只多 2 条），商店应用改由 `storeApps` 覆盖。
+- `.gitignore` 增加 `extras.json`、`extras.md`、`history/`。
+
+### 注意
+
+- `scan-extras.ps1` 的产物是隐私数据，只在本机用，绝不要提交或上传。
+
 ## [0.1.0] - 2026-12-24
 
 首个可用版本。

@@ -25,6 +25,9 @@
 .PARAMETER MaxSummaryBytes
     index.md 的字节上限，默认 2048。超了自动改用精简版（类别少列一项、不写仅会话说明和多份命中明细）。
 
+.PARAMETER KeepHistory
+    每次扫描把 index.json 快照到 history\index-<时间戳>.json，只保留最近 30 份。默认开启，用 -KeepHistory:$false 关掉。
+
 .EXAMPLE
     .\scan.ps1
 
@@ -41,14 +44,15 @@ param(
     [switch]$Quiet,
     [switch]$DebugRaw,
     [switch]$PassThru,
-    [int]$MaxSummaryBytes = 2048
+    [int]$MaxSummaryBytes = 2048,
+    [bool]$KeepHistory = $true
 )
 
 $ErrorActionPreference = 'Continue'
 $scanStartedAt = Get-Date
 $swTotal = [System.Diagnostics.Stopwatch]::StartNew()
 # 注意别叫 $script:Version：下面能力表循环里有脚本级的 $version（大小写不敏感，会互相覆盖）
-$script:ScannerVersion = '0.1.0'
+$script:ScannerVersion = '0.2.0'
 
 if (-not $OutDir) { $OutDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path } }
 if (-not (Test-Path -LiteralPath $OutDir)) { $null = New-Item -ItemType Directory -Path $OutDir -Force }
@@ -1001,6 +1005,108 @@ function Get-EnvHabits {
     }
 }
 
+# ---------------------------------------------------------------- Store 应用 / 历史快照
+
+function Get-StoreApps {
+    <#
+        当前用户的 Store/MSIX 应用（不含框架包、资源包、运行库）。
+        首选 Get-AppxPackage；某些 PowerShell（便携版、精简运行时）加载不了 Appx 模块，
+        这时退回 HKCU 的 AppModel Repository —— 同一份数据的注册表视图，只是字段少一点。
+    #>
+    $skipPrefixes = @(
+        'Microsoft.NET.', 'Microsoft.VCLibs', 'Microsoft.UI.Xaml', 'Microsoft.WindowsAppRuntime',
+        'Microsoft.Services.Store.Engagement'
+    )
+    $items = New-Object System.Collections.Generic.List[object]
+    $source = 'Get-AppxPackage'
+    $note = $null
+
+    $pkgs = $null
+    try {
+        Import-Module Appx -ErrorAction Stop
+        $pkgs = @(Get-AppxPackage -ErrorAction Stop)
+    }
+    catch {
+        $pkgs = $null
+        $note = "Get-AppxPackage 不可用（$(Format-ShortError $_)），改用注册表 AppModel Repository"
+    }
+
+    if ($null -ne $pkgs) {
+        foreach ($p in $pkgs) {
+            if ($p.IsFramework -or $p.IsResourcePackage) { continue }
+            $skip = $false
+            foreach ($pre in $skipPrefixes) { if ($p.Name -like "$pre*") { $skip = $true; break } }
+            if ($skip) { continue }
+            $items.Add([ordered]@{
+                    name            = $p.Name
+                    packageFullName = $p.PackageFullName
+                    version         = [string]$p.Version
+                    publisher       = $p.Publisher
+                    installLocation = $p.InstallLocation
+                    signatureKind   = [string]$p.SignatureKind
+                })
+        }
+    }
+    else {
+        $source = 'Registry'
+        $repoKey = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages'
+        foreach ($sub in @(Get-ChildItem -LiteralPath $repoKey -ErrorAction SilentlyContinue)) {
+            # 键名就是 PackageFullName：Name_Version_Arch_ResourceId_PublisherId
+            # 键名就是 PackageFullName：Name_Version_Arch_ResourceId_PublisherId，中性包的 ResourceId 常为空
+            $m = [regex]::Match($sub.PSChildName, '^(?<name>.+?)_(?<ver>\d+(?:\.\d+){1,3})_(?<arch>[^_]+)_(?<res>[^_]*)_(?<pub>[^_]+)$')
+            if (-not $m.Success) { continue }
+            $resId = $m.Groups['res'].Value
+            if ($resId -and $resId -ne 'neutral' -and $resId -ne '~') { continue }   # 语言/缩放资源包
+            $name = $m.Groups['name'].Value
+            $skip = $false
+            foreach ($pre in $skipPrefixes) { if ($name -like "$pre*") { $skip = $true; break } }
+            if ($skip) { continue }
+            $props = Get-ItemProperty -LiteralPath $sub.PSPath -ErrorAction SilentlyContinue
+            $items.Add([ordered]@{
+                    name            = $name
+                    packageFullName = $sub.PSChildName
+                    version         = $m.Groups['ver'].Value
+                    publisher       = $m.Groups['pub'].Value
+                    installLocation = [string]$props.PackageRootFolder
+                    signatureKind   = $null
+                })
+        }
+    }
+
+    return [pscustomobject]@{
+        Source = $source
+        Note   = $note
+        Items  = @($items | Sort-Object { $_.name })
+    }
+}
+
+function Save-ScanHistory {
+    <#
+        扫描历史：把 index.json 存一份带时间戳的副本，只留最近 N 份。
+        默认目录是本仓库的 history\（已进 .gitignore，不会上传）。
+    #>
+    param([string]$Dir, [string]$JsonPath, [datetime]$Stamp, [int]$Keep = 30)
+
+    try {
+        $hdir = Join-Path $Dir 'history'
+        if (-not (Test-Path -LiteralPath $hdir)) { $null = New-Item -ItemType Directory -Path $hdir -Force }
+        $target = Join-Path $hdir ("index-{0}.json" -f $Stamp.ToString('yyyyMMdd-HHmmss'))
+        Copy-Item -LiteralPath $JsonPath -Destination $target -Force
+        $old = @(Get-ChildItem -LiteralPath $hdir -File -Filter 'index-*.json' -ErrorAction SilentlyContinue |
+                Sort-Object Name -Descending)
+        if ($old.Count -gt $Keep) {
+            foreach ($f in @($old | Select-Object -Skip $Keep)) {
+                Remove-Item -LiteralPath $f.FullName -Force -ErrorAction SilentlyContinue
+            }
+        }
+        return $true
+    }
+    catch {
+        Add-Warning "扫描历史写入失败：$(Format-ShortError $_)"
+        return $false
+    }
+}
+
 # ---------------------------------------------------------------- 主流程
 
 if (-not $Quiet) { Write-Host '扫描中：启动并行外部命令…' -ForegroundColor Cyan }
@@ -1034,7 +1140,9 @@ $uvExe = Get-ScanExe 'uv'
 $wslExe = Get-ScanExe 'wsl'
 
 if ($wingetExe -and -not $SkipWinget) {
-    Add-Job -Id 'pkg:winget' -File $wingetExe -Argv @('list', '--accept-source-agreements', '--disable-interactivity')
+    # 只查 winget 源：msstore 源经常在网络上卡死（本机实测 100 秒，只多 2 条），
+    # 商店应用已由 storeApps（Get-AppxPackage / 注册表）单独覆盖。
+    Add-Job -Id 'pkg:winget' -File $wingetExe -Argv @('list', '--source', 'winget', '--accept-source-agreements', '--disable-interactivity')
 }
 if ($pythonExe) { Add-Job -Id 'pkg:pip' -File $pythonExe -Argv @('-m', 'pip', 'list', '--format=json', '--disable-pip-version-check') }
 if ($npmCmd) { Add-Job -Id 'pkg:npm' -File $npmCmd -Argv @('ls', '-g', '--depth=0', '--json') }
@@ -1070,6 +1178,8 @@ if (-not $Quiet) { Write-Host ("已启动 {0} 个外部命令，同时采集系�
 # 2) 等待并行命令的同时做本地采集
 $machine = Get-MachineInfo
 $apps = Get-InstalledApps
+$storeApps = Get-StoreApps
+if ($storeApps.Note) { Add-Warning $storeApps.Note }
 $codex = Get-CodexAssets
 $envHabits = Get-EnvHabits
 $customScripts = Get-CustomScripts -Roots $ProjectRoots
@@ -1430,6 +1540,7 @@ $document = [ordered]@{
         pathSessionExes = $pathScan.SessionExeCount
         pathSessionDirs = $pathScan.ProcessOnlyCount
         apps      = $apps.Count
+        storeApps = $storeApps.Items.Count
         winget    = $wingetRows.Count
         pip       = $pipRows.Count
         npmGlobal = $npmRows.Count
@@ -1459,6 +1570,8 @@ $document = [ordered]@{
         uvTools    = $uvRows
     }
     apps          = $apps
+    storeApps     = $storeApps.Items
+    storeAppsSource = $storeApps.Source
     wsl           = $wslInfo
     codex         = $codex
     customScripts = $customScripts
@@ -1469,6 +1582,9 @@ $document = [ordered]@{
 $jsonPath = Join-Path $OutDir 'index.json'
 $json = $document | ConvertTo-Json -Depth 8 -Compress:$false
 [System.IO.File]::WriteAllText($jsonPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+
+$historySaved = $false
+if ($KeepHistory) { $historySaved = Save-ScanHistory -Dir $OutDir -JsonPath $jsonPath -Stamp $scanStartedAt -Keep 30 }
 
 # 5.5) 把 manual.md 头部"最近核对"对齐到本次扫描，免得日期和计数各说各话
 $manualStamp = '{0}（对应 index.json 那次扫描：PATH 可执行 {1}、注册表软件 {2}、winget {3}、pip {4}）。' -f `
@@ -1493,8 +1609,9 @@ function Format-CapabilityLine {
 function Build-SummaryMarkdown {
     <#
         -Compact：摘要超过 2048 字节时的降级版——少列一项、不写"仅会话"说明行和多份命中明细。
+        -IncludeStoreCount：计数行尾部带"商店应用 N"，超预算时先去它。
     #>
-    param([switch]$Compact)
+    param([switch]$Compact, [switch]$IncludeStoreCount)
     $maxPresent = if ($Compact) { 3 } else { 4 }
 
     $md = New-Object System.Text.StringBuilder
@@ -1513,7 +1630,8 @@ function Build-SummaryMarkdown {
     foreach ($cap in $capTable) { $null = $md.AppendLine((Format-CapabilityLine -Cap $cap -MaxPresent $maxPresent)) }
     $null = $md.AppendLine("")
     $psLabel = if ($machine.psEdition -eq 'Core') { "pwsh $($machine.psVersion)" } else { "Windows PowerShell $($machine.psVersion)" }
-    $null = $md.AppendLine("运行：$psLabel｜计数：PATH可执行 $($pathScan.ExeCount)（$($pathScan.DirCount) 目录，注册表）/ 软件 $($apps.Count) / winget $($wingetRows.Count) / pip $($pipRows.Count) / npm $($npmRows.Count) / uv $($uvRows.Count)")
+    $storeTail = if ($IncludeStoreCount) { " / 商店应用 $($storeApps.Items.Count)" } else { '' }
+    $null = $md.AppendLine("运行：$psLabel｜计数：PATH可执行 $($pathScan.ExeCount)（$($pathScan.DirCount) 目录，注册表）/ 软件 $($apps.Count) / winget $($wingetRows.Count) / pip $($pipRows.Count) / npm $($npmRows.Count) / uv $($uvRows.Count)$storeTail")
     if ($pathScan.ProcessOnlyCount -gt 0 -and -not $Compact) {
         $null = $md.AppendLine("另有 $($pathScan.ProcessOnlyCount) 目录/$($pathScan.SessionExeCount) 命令仅 Codex 会话可用（类别标 仅会话）")
     }
@@ -1546,14 +1664,18 @@ function Build-SummaryMarkdown {
 
 $mdPath = Join-Path $OutDir 'index.md'
 $mdUtf8 = New-Object System.Text.UTF8Encoding($false)
-$mdText = Build-SummaryMarkdown
+# 三级降级：带商店计数 → 去掉商店计数 → 整体精简。硬约定是最终必须 < 上限
+$mdText = Build-SummaryMarkdown -IncludeStoreCount
 $mdBytes = $mdUtf8.GetByteCount($mdText)
 if ($mdBytes -gt $MaxSummaryBytes) {
-    # 硬约定：摘要必须 < 2048 字节。超了自动降级重排，别把超限留给下一个人
-    $fullBytes = $mdBytes
+    $mdText = Build-SummaryMarkdown
+    $mdBytes = $mdUtf8.GetByteCount($mdText)
+}
+if ($mdBytes -gt $MaxSummaryBytes) {
+    $beforeCompact = $mdBytes
     $mdText = Build-SummaryMarkdown -Compact
     $mdBytes = $mdUtf8.GetByteCount($mdText)
-    Add-Warning "摘要 $fullBytes 字节超过 $MaxSummaryBytes，已自动精简到 $mdBytes 字节"
+    Add-Warning "摘要 $beforeCompact 字节超过 $MaxSummaryBytes，已自动精简到 $mdBytes 字节"
 }
 [System.IO.File]::WriteAllText($mdPath, $mdText, $mdUtf8)
 
@@ -1584,5 +1706,8 @@ if ($PassThru) {
         PathExes        = $pathScan.ExeCount
         SessionOnlyExes = $pathScan.SessionExeCount
         ManualStamped   = $manualStamped
+        StoreApps       = $storeApps.Items.Count
+        StoreAppsSource = $storeApps.Source
+        HistorySaved    = $historySaved
     }
 }

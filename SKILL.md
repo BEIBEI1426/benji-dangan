@@ -70,6 +70,28 @@ $f.dirs  | Sort-Object { [double]$_['mb'] } -Descending | Select-Object -First 1
 
 夹带工具的坑：路径里常带版本号（如 `app-1.2.3` 这种目录），软件一升级就失效，**不要写死进脚本**。日常扫描只扫重点目录（5 秒）；装了大软件之后跑一次 `scan-full.ps1` 更新全盘索引。
 
+## 「我下载过什么」/「某个文件还在不在」
+
+这类问题不要凭印象，也别现场翻浏览器。按顺序来：
+
+1. 先跑一次额外采集（默认不跑，因为含隐私）：
+
+```powershell
+pwsh -NoProfile -File (Join-Path $archive 'scan-extras.ps1')
+```
+
+2. 再查 `extras.json`：
+
+```powershell
+$x = Get-Content (Join-Path $archive 'extras.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$x.archives.items        | Where-Object { $_.path -match '关键词' }
+$x.browserDownloads.items | Where-Object { $_.target -match '关键词' } | Select-Object time, target, mb, browser
+```
+
+3. 回答时说清来源（下载目录扫描 / 浏览器下载表）和采集时间。没跑过 extras、或文件是采集之后才删的，就说"可能不在里面"，不要断言"没下载过"。
+
+隐私：`extras.json` / `extras.md` 只在本机，绝不提交、上传或转发；引用时提文件名，别把完整路径贴给外部。
+
 ## 复核规则（清单只做发现，不做担保）
 
 命中之后，动手前跑一次便宜且确定的检查：

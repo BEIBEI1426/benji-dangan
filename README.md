@@ -44,6 +44,9 @@ pwsh -NoProfile -File .\scan.ps1
 | `full.md` | 全盘摘要：各盘占用、每盘一级目录、大工具全盘几份、最大文件 | 脚本生成 |
 | `manual.md` | 说明书：每类活"首选/备选/注意"，安装候选表，删前反查依赖，已知坑 | **人工维护** |
 | `SKILL.md` | 技能：什么时候必须查、怎么查、什么时候必须现场复核 | **人工维护** |
+| `index.json → storeApps` | 当前用户的 Store/MSIX 应用（已过滤框架包、资源包、运行库），与注册表卸载项 `apps` 分开 | 脚本生成 |
+| `scan-extras.ps1` | 可选：额外采集下载压缩包和浏览器下载记录，输出 `extras.json` / `extras.md`（**敏感，默认不跑**） | 人工 |
+| `history/` | 每次扫描的 `index-<时间戳>.json` 快照，只留最近 30 份（`.gitignore` 已挡） | 脚本生成 |
 | `examples/` | 脱敏样例：`index.sample.md` / `index.sample.json`，只说明结构，不含真实机器信息 | 人工 |
 | `CHANGELOG.md` / `LICENSE` | 版本记录 / MIT 许可证 | 人工 |
 | `.github/workflows/ci.yml` | CI：PSScriptAnalyzer（error）+ 冒烟扫描 + 产物断言 | 人工 |
@@ -67,6 +70,24 @@ Get-Content .\index.md
 所以"别的软件夹带的 ffmpeg / aria2c"这类也能扫出来。
 
 脚本里没有写死盘符或用户名：项目根按系统的"我的文档"推导（`<我的文档>\ChatGPT`），找不到就用 `-ProjectRoots <目录>` 指定；装在自建目录里的软件用 `-ExtraProbeRoots <目录>` 补，默认探针根见 `Get-DefaultProbeRoots`（程序目录 + 非系统盘 PATH 里的软件集合根）。
+
+## 可选：额外采集（敏感）
+
+`scan-extras.ps1` 是单独的脚本，**默认不跑**，`scan.ps1` 也不会调用它。它采集两类隐私数据：
+
+- 下载目录里 ≥10MB 的压缩包/镜像：`Downloads`、`Desktop`，以及其它盘同名用户目录下的 `Downloads`；
+- Edge / Chrome 最近 180 天的**下载记录**：从浏览器 `History` 这个 SQLite 库的 `downloads` 表读，先复制到临时目录再读，读完自动删副本。
+
+产物是 `extras.json`（明细）+ `extras.md`（≤1KB 摘要），**不会**改动 `index.json` / `index.md`。
+
+```powershell
+pwsh -NoProfile -File .\scan-extras.ps1                       # 默认：≥10MB / 180 天 / 最多 200 条
+pwsh -NoProfile -File .\scan-extras.ps1 -Days 30 -MinArchiveMB 100
+```
+
+**为什么默认不跑**：这是"你下载过什么"，跟"机器上装了什么"不是一回事，属于隐私。只有真要查"某个文件还在不在 / 我什么时候下的"时才手动跑一次。
+
+**绝不要提交或上传**：`.gitignore` 已经挡住 `extras.json`、`extras.md`、`history/`，但请你自己再确认一遍——别把产物贴进 issue、聊天或任何公开地方。
 
 ## 作为 AI 技能使用
 
