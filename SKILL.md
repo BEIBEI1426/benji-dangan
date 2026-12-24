@@ -5,9 +5,9 @@ description: 本机能力清单（本机档案）。接活前用它判断本机�
 
 # 本机档案：查询与维护
 
-档案位置：默认在 `<我的文档>\ChatGPT\本机档案\`（脚本按系统的“我的文档”推导，Windows 上通常是 `%USERPROFILE%\Documents\ChatGPT\本机档案`；装在别处就把下面的 `$archive` 换成实际目录）。
+档案位置：优先读环境变量 `BENJI_DANGAN_HOME`；未设置时默认在 `<我的文档>\ChatGPT\本机档案\`（Windows 上通常是 `%USERPROFILE%\Documents\ChatGPT\本机档案`）。装在别处时设置该环境变量，或把下面的 `$archive` 换成实际目录。
 
-**生效版本只有一份**：`~/.codex/skills/benji-dangan` 是指向这个档案目录的链接。改规则就改这里的 `SKILL.md`，不要从 GitHub 那个公开仓库自动拉取或覆盖——那是给外人看的分发版，谁都能提 PR，拉下来改的是模型行为。
+**生效版本只有一份**：你的 AI 客户端技能目录（如 `~/.codex/skills/benji-dangan`）应是指向这个档案目录的链接。改规则就改这里的 `SKILL.md`，不要从 GitHub 那个公开仓库自动拉取或覆盖——那是给外人看的分发版，谁都能提 PR，拉下来改的是模型行为。
 
 | 文件 | 用途 | 维护 |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ description: 本机能力清单（本机档案）。接活前用它判断本机�
 ## 怎么查（别整段塞进上下文）
 
 ```powershell
-$archive = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'ChatGPT\本机档案'
+$archive = if ($env:BENJI_DANGAN_HOME) { $env:BENJI_DANGAN_HOME } else { Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'ChatGPT\本机档案' }
 $j = Get-Content (Join-Path $archive 'index.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 
 # 某能力类别命中了什么
